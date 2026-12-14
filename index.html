@@ -235,6 +235,21 @@ form .btn{min-height:56px;padding:0 26px}
 .rows .t.x{background:rgba(255,255,255,.2);color:#fff}
 .rows small{display:block;color:var(--mut);font-size:13px}
 details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.lbc{margin-top:28px}
+.lbc h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
+#lbf{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:16px 0 8px}
+#lbf label{display:grid;gap:6px;font-size:14px;font-weight:600;flex:1 1 180px}
+#lbf input{min-height:48px;border-radius:10px;border:2px solid rgba(255,255,255,.5);background:rgba(5,19,26,.6);color:#fff;padding:0 14px;font-size:16px}
+#lbf input:focus{border-color:var(--eb);outline:none;box-shadow:0 0 0 3px rgba(106,243,255,.35)}
+#lbf .btn{flex:none}
+#lbmsg{min-height:1.4em;margin:4px 0 12px;font-weight:500}
+.lbl{list-style:none;margin:0;padding:0;display:grid}
+.lbl li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:10px 8px;border-top:1px solid rgba(255,255,255,.1);border-radius:8px}
+.lbl li.me{background:rgba(106,243,255,.14)}
+.lbl .k{font:500 13px var(--mono);color:var(--mut)}
+.lbl .nm{overflow-wrap:anywhere}
+.lbl .nm small{color:var(--mut);font-size:14px}
+.lbl .d{font:500 15px var(--mono);color:var(--eb)}
 .band{margin-top:28px;background:var(--ice);color:var(--blk);border-radius:20px;padding:clamp(22px,4vw,36px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center}
 .band h2{font-size:clamp(24px,3vw,34px)}
 .band p{margin:8px 0 0;color:#18323d}
@@ -268,6 +283,17 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
       </details>
     </div>
   </div>
+  <div class="card lbc" id="lbc" aria-labelledby="lbh">
+    <h2 id="lbh">Top divers</h2>
+    <p class="small" id="lbnote">Want your depth on the board? It's optional. Your first name, company and depth will be shown publicly here.</p>
+    <form id="lbf" autocomplete="on" novalidate>
+      <label>First name<input id="lbn" name="given-name" autocomplete="given-name" maxlength="24" required></label>
+      <label>Company<input id="lbco" name="organization" autocomplete="organization" maxlength="40"></label>
+      <button class="btn" type="submit" id="lbgo">Add me to the leaderboard</button>
+    </form>
+    <p id="lbmsg" role="status" aria-live="polite"></p>
+    <ol class="lbl" id="lbl"></ol>
+  </div>
   <div class="band">
     <div>
       <h2>Share with friends</h2>
@@ -290,6 +316,7 @@ footer span:last-child{text-transform:none;font-family:var(--sans);font-size:13p
 
 <script>
 {
+const LB_URL = "https://script.google.com/macros/s/AKfycbwB5DvzO5ken5VScZUGQQvdSPn7hxqeAvT-f9zn8cPEEFlv_uRuPfqmcWrII9W5KA7M2A/exec";
 const SHARE_URL = /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? location.origin + location.pathname : "https://claude.ai/artifact/JrV79ud8tMeCGJqygmUi7S";
 const T = [
   {n:"Surface", p:10, c:"#D6F2F0", e:"⬜", d:"Everyone says it"},
@@ -994,6 +1021,7 @@ const end = () => {
   if (SHARE_URL) $("#li").href = "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(SHARE_URL);
   $("#shareTxt").hidden = true; $("#cmsg").textContent = "";
   show("s-end");
+  lbOpen();
   $("#t3").focus({preventScroll: true});
 };
 $("#copy").addEventListener("click", () => {
@@ -1002,6 +1030,43 @@ $("#copy").addEventListener("click", () => {
   try {
     navigator.clipboard.writeText(txt).then(() => { $("#cmsg").textContent = "Copied. Paste it into a LinkedIn post."; }, fallback);
   } catch (e) { fallback(); }
+});
+let lbSent = false, lbMe = null;
+const lbRender = top => {
+  const list = Array.isArray(top) ? top : [];
+  $("#lbl").innerHTML = list.length ? list.map((r, i) => {
+    const me = lbMe && String(r.n).toLowerCase() === lbMe.n.toLowerCase() && String(r.c || "").toLowerCase() === lbMe.c.toLowerCase();
+    return `<li${me ? ' class="me"' : ""}><span class="k">${i + 1}</span><span class="nm">${esc(r.n)}${r.c ? ` <small>· ${esc(r.c)}</small>` : ""}${me ? '<span class="sr"> (you)</span>' : ""}</span><span class="d">${fmt(Math.round(+r.m || 0))} m</span></li>`;
+  }).join("") : '<li><span></span><span class="nm small">No divers yet. Be the first.</span><span></span></li>';
+};
+const lbOpen = () => {
+  if (!/^https:/.test(LB_URL)) { $("#lbc").hidden = true; return; }
+  $("#lbc").hidden = false;
+  lbSent = false;
+  $("#lbf").hidden = false; $("#lbgo").disabled = false;
+  const saved = LS.get("ld10-lbme");
+  if (saved) { $("#lbn").value = saved.n || ""; $("#lbco").value = saved.c || ""; }
+  $("#lbmsg").textContent = "Loading the leaderboard…";
+  fetch(LB_URL).then(r => r.json()).then(d => { $("#lbmsg").textContent = ""; lbRender(d.top); })
+    .catch(() => { $("#lbmsg").textContent = "The leaderboard couldn't load right now. Your results are still saved here."; });
+};
+$("#lbf").addEventListener("submit", e => {
+  e.preventDefault();
+  if (lbSent) return;
+  const n = $("#lbn").value.replace(/\s+/g, " ").trim().slice(0, 24), c = $("#lbco").value.replace(/\s+/g, " ").trim().slice(0, 40);
+  if (!n) { $("#lbmsg").textContent = "Add your first name to join the leaderboard."; $("#lbn").focus(); return; }
+  lbSent = true; $("#lbgo").disabled = true; $("#lbmsg").textContent = "Adding you…";
+  const p = pts(st.r), answered = st.r.filter(x => x && x.t >= 0).length;
+  fetch(LB_URL, {method: "POST", body: JSON.stringify({name: n, company: c, points: p, answered})})
+    .then(r => r.json()).then(d => {
+      if (!d || !d.ok) throw new Error("rejected");
+      lbMe = {n, c}; LS.set("ld10-lbme", {n, c});
+      lbRender(d.top);
+      const k = (d.top || []).findIndex(r => String(r.n).toLowerCase() === n.toLowerCase() && String(r.c || "").toLowerCase() === c.toLowerCase());
+      $("#lbf").hidden = true;
+      $("#lbmsg").textContent = k >= 0 ? `You're #${k + 1} on the leaderboard.` : "You're on the leaderboard. Dive again to break into the top 20.";
+    })
+    .catch(() => { lbSent = false; $("#lbgo").disabled = false; $("#lbmsg").textContent = "That didn't go through. Please try again in a moment."; });
 });
 $("#copyLink").addEventListener("click", () => {
   const done2 = t => { $("#lmsg").textContent = t; };
